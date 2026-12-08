@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (e.g. 1.2.0). Artifacts only; no GitHub release is created.'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        run: |
+          $version = if ('${{ github.event_name }}' -eq 'push') { '${{ github.ref_name }}'.TrimStart('v') } else { '${{ inputs.version }}' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version '$version'. Expected MAJOR.MINOR.PATCH." }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1 -Version ${{ steps.version.outputs.value }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoundScreen-${{ steps.version.outputs.value }}
+          path: |
+            artifacts/*.msi
+            artifacts/*.zip
+            artifacts/*.msix
+            artifacts/SHA256SUMS.txt
+
+      - name: Create GitHub release
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem artifacts -File | Where-Object { $_.Extension -in '.msi', '.zip', '.msix' -or $_.Name -eq 'SHA256SUMS.txt' } | ForEach-Object FullName
+          gh release create '${{ github.ref_name }}' @files --title 'RoundScreen ${{ steps.version.outputs.value }}' --generate-notes

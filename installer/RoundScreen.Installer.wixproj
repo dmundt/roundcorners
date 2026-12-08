@@ -1,0 +1,11 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!-- Builds the MSI from the Native AOT publish output. Run build.ps1 rather than building this directly. -->
+  <PropertyGroup>
+    <OutputName>RoundScreen-$(Version)-win-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <RoundScreenPublishDir Condition="'$(RoundScreenPublishDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\publish\</RoundScreenPublishDir>
+    <!-- ICE61 warns about AllowSameVersionUpgrades; same-version replacement is intended. -->
+    <SuppressIces>ICE61</SuppressIces>
+    <DefineConstants>Version=$(Version);PublishDir=$(RoundScreenPublishDir);IconPath=$(MSBuildThisFileDirectory)..\src\RoundScreen\RoundScreen.ico</DefineConstants>
+  </PropertyGroup>
+</Project>
