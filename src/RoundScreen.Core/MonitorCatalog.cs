@@ -7,21 +7,31 @@ public static unsafe partial class MonitorCatalog
 {
     private const uint EDD_GET_DEVICE_INTERFACE_NAME = 0x00000001;
     private const uint MONITORINFOF_PRIMARY = 0x00000001;
-    private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
-    private const int MDT_EFFECTIVE_DPI = 0;
-
-    private static List<IntPtr>? s_handles;
+    private const uint WS_POPUP = 0x80000000;
+    private const uint WS_EX_TOOLWINDOW = 0x00000080;
+    private const uint WS_EX_NOACTIVATE = 0x08000000;
 
     public static List<MonitorInfo> Enumerate()
     {
-        s_handles = [];
+        var state = new EnumerationState();
+        GCHandle handle = GCHandle.Alloc(state);
         try
         {
-            EnumDisplayMonitors(IntPtr.Zero, null, &Collect, IntPtr.Zero);
-            var monitors = new List<MonitorInfo>(s_handles.Count);
-            foreach (IntPtr handle in s_handles)
+            int result = EnumDisplayMonitors(IntPtr.Zero, null, &Collect, GCHandle.ToIntPtr(handle));
+            if (state.Error is not null)
             {
-                if (TryGetInfo(handle, out MonitorInfo info))
+                throw new InvalidOperationException("Cannot collect display monitors.", state.Error);
+            }
+
+            if (result == 0)
+            {
+                throw new InvalidOperationException("Cannot enumerate display monitors.");
+            }
+
+            var monitors = new List<MonitorInfo>(state.Handles.Count);
+            foreach (IntPtr monitor in state.Handles)
+            {
+                if (TryGetInfo(monitor, out MonitorInfo info))
                 {
                     monitors.Add(info);
                 }
@@ -34,7 +44,7 @@ public static unsafe partial class MonitorCatalog
         }
         finally
         {
-            s_handles = null;
+            handle.Free();
         }
     }
 
@@ -52,14 +62,8 @@ public static unsafe partial class MonitorCatalog
         var mi = new MONITORINFOEXW { cbSize = (uint)sizeof(MONITORINFOEXW) };
         if (GetMonitorInfoW(handle, &mi) == 0)
         {
+            Log.Warn($"Cannot read display information (error {Marshal.GetLastPInvokeError()}).");
             return false;
-        }
-
-        uint dpiX = 96;
-        uint dpiY = 96;
-        if (GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &dpiX, &dpiY) < 0)
-        {
-            dpiX = 96;
         }
 
         string device = new(mi.szDevice);
@@ -70,13 +74,39 @@ public static unsafe partial class MonitorCatalog
             : string.Empty;
 
         RECT r = mi.rcMonitor;
+        uint dpi = ReadDpi(r);
         info = new MonitorInfo(
             id.Length > 0 ? id : device,
             device,
             new PixelRect(r.Left, r.Top, r.Right, r.Bottom),
-            dpiX,
+            dpi,
             (mi.dwFlags & MONITORINFOF_PRIMARY) != 0);
         return true;
+    }
+
+    private static uint ReadDpi(RECT bounds)
+    {
+        int x = bounds.Left + ((bounds.Right - bounds.Left) / 2);
+        int y = bounds.Top + ((bounds.Bottom - bounds.Top) / 2);
+        IntPtr window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "STATIC", null, WS_POPUP,
+            x, y, 1, 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        if (window == IntPtr.Zero)
+        {
+            throw new InvalidOperationException($"Cannot create DPI probe window (error {Marshal.GetLastPInvokeError()}).");
+        }
+
+        try
+        {
+            uint dpi = GetDpiForWindow(window);
+            return dpi != 0 ? dpi : throw new InvalidOperationException("Cannot query display DPI.");
+        }
+        finally
+        {
+            if (DestroyWindow(window) == 0)
+            {
+                Log.Error($"Cannot destroy DPI probe window (error {Marshal.GetLastPInvokeError()}).");
+            }
+        }
     }
 
     private static string ReadDeviceId(DISPLAY_DEVICEW* device) => new(device->DeviceID);
@@ -84,8 +114,23 @@ public static unsafe partial class MonitorCatalog
     [UnmanagedCallersOnly]
     private static int Collect(IntPtr monitor, IntPtr hdc, RECT* clip, IntPtr data)
     {
-        s_handles?.Add(monitor);
-        return 1;
+        var state = (EnumerationState)GCHandle.FromIntPtr(data).Target!;
+        try
+        {
+            state.Handles.Add(monitor);
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            state.Error = ex;
+            return 0;
+        }
+    }
+
+    private sealed class EnumerationState
+    {
+        public readonly List<IntPtr> Handles = [];
+        public Exception? Error;
     }
 
     [LibraryImport("user32.dll", SetLastError = true)]
@@ -98,8 +143,15 @@ public static unsafe partial class MonitorCatalog
     [LibraryImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", SetLastError = true)]
     private static partial int EnumDisplayDevicesW(char* device, uint deviceNumber, DISPLAY_DEVICEW* display, uint flags);
 
-    [LibraryImport("shcore.dll", EntryPoint = "GetDpiForMonitor")]
-    private static partial int GetDpiForMonitor(IntPtr monitor, int dpiType, uint* dpiX, uint* dpiY);
+    [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr CreateWindowExW(uint exStyle, string className, string? windowName, uint style,
+        int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr parameter);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial int DestroyWindow(IntPtr window);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(IntPtr window);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT

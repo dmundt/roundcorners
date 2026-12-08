@@ -55,17 +55,24 @@ internal static unsafe class SettingsWindow
 
         // Open on the monitor that has the mouse cursor (where the tray icon was clicked).
         POINT cursor;
-        GetCursorPos(&cursor);
-        IntPtr monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
-        uint dpiX = 96, dpiY = 96;
-        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
-        var info = new MONITORINFOEXW { cbSize = (uint)sizeof(MONITORINFOEXW) };
-        GetMonitorInfoW(monitor, &info);
+        if (GetCursorPos(&cursor) == 0)
+        {
+            Log.Error($"Cannot locate mouse cursor (error {Marshal.GetLastPInvokeError()})");
+            return;
+        }
 
-        SIZE size = WindowSize(dpiX);
+        IntPtr monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        var info = new MONITORINFOEXW { cbSize = (uint)sizeof(MONITORINFOEXW) };
+        if (GetMonitorInfoW(monitor, &info) == 0)
+        {
+            Log.Error($"Cannot find settings monitor (error {Marshal.GetLastPInvokeError()})");
+            return;
+        }
+
         RECT work = info.rcWork;
-        int x = work.Left + (work.Right - work.Left - size.Cx) / 2;
-        int y = work.Top + (work.Bottom - work.Top - size.Cy) / 2;
+        int x = work.Left + ((work.Right - work.Left) / 2);
+        int y = work.Top + ((work.Bottom - work.Top) / 2);
+        SIZE size = WindowSize(96, 0);
 
         s_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, ClassName, Title, Style, x, y, size.Cx, size.Cy,
             IntPtr.Zero, IntPtr.Zero, App.Instance, IntPtr.Zero);
@@ -76,18 +83,23 @@ internal static unsafe class SettingsWindow
         }
 
         uint dpi = GetDpiForWindow(s_hwnd);
-        CreateControls(dpi);
-        if (dpi != dpiX)
+        if (dpi == 0)
         {
-            size = WindowSize(dpi);
-            SetWindowPos(s_hwnd, IntPtr.Zero, x, y, size.Cx, size.Cy, SWP_NOZORDER | SWP_NOACTIVATE);
+            Log.Error("Cannot query settings window DPI");
+            DestroyWindow(s_hwnd);
+            return;
         }
+        int height = CreateControls(dpi);
+        size = WindowSize(dpi, height);
+        x = work.Left + (work.Right - work.Left - size.Cx) / 2;
+        y = work.Top + (work.Bottom - work.Top - size.Cy) / 2;
+        SetWindowPos(s_hwnd, IntPtr.Zero, x, y, size.Cx, size.Cy, SWP_NOZORDER | SWP_NOACTIVATE);
 
         ShowWindow(s_hwnd, SW_SHOWNORMAL);
         SetForegroundWindow(s_hwnd);
     }
 
-    /// <summary>Updates control states after the configuration changed elsewhere (tray, Command Palette).</summary>
+    /// <summary>Updates control states after the configuration changed elsewhere.</summary>
     public static void Sync()
     {
         if (s_hwnd == IntPtr.Zero)
@@ -98,6 +110,9 @@ internal static unsafe class SettingsWindow
         AppConfig config = App.Config;
         SetCheck(EnableId, config.Enabled);
         SetCheck(StartupId, config.StartWithWindows);
+        SetWindowTextW(Control(StartupId), App.StartupRegistrationFailed
+            ? "Start with &Windows (update failed)"
+            : "Start with &Windows");
         SendMessageW(Control(RadiusId), TBM_SETPOS, 1, config.Radius);
         SetWindowTextW(Control(RadiusValueId), $"{config.Radius} px");
         for (int i = 0; i < s_monitorIds.Count; i++)
@@ -116,10 +131,10 @@ internal static unsafe class SettingsWindow
     {
         if (s_hwnd != IntPtr.Zero)
         {
-            CreateControls(s_dpi);
+            int height = CreateControls(s_dpi);
             RECT rect;
             GetWindowRect(s_hwnd, &rect);
-            SIZE size = WindowSize(s_dpi);
+            SIZE size = WindowSize(s_dpi, height);
             SetWindowPos(s_hwnd, IntPtr.Zero, rect.Left, rect.Top, size.Cx, size.Cy, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
@@ -128,17 +143,14 @@ internal static unsafe class SettingsWindow
 
     private static int Scale(int value, uint dpi) => (int)((value * dpi + 48) / 96);
 
-    // Must match the vertical layout in CreateControls.
-    private static int ClientHeight() => 310 + (App.Monitors.Count * 24);
-
-    private static SIZE WindowSize(uint dpi)
+    private static SIZE WindowSize(uint dpi, int clientHeight)
     {
-        var rect = new RECT { Right = Scale(ClientWidth, dpi), Bottom = Scale(ClientHeight(), dpi) };
+        var rect = new RECT { Right = Scale(ClientWidth, dpi), Bottom = Scale(clientHeight, dpi) };
         AdjustWindowRectExForDpi(&rect, Style, 0, WS_EX_CONTROLPARENT, dpi);
         return new SIZE { Cx = rect.Right - rect.Left, Cy = rect.Bottom - rect.Top };
     }
 
-    private static void CreateControls(uint dpi)
+    private static int CreateControls(uint dpi)
     {
         DestroyControls();
         s_dpi = dpi;
@@ -192,6 +204,7 @@ internal static unsafe class SettingsWindow
         Add("BUTTON", "Close", BS_DEFPUSHBUTTON | WS_TABSTOP, IDCANCEL, ClientWidth - Margin - 88, y, 88, 26);
 
         Sync();
+        return y + 26 + Margin;
     }
 
     private static IntPtr Add(string className, string? text, uint style, int id, int x, int y, int width, int height)
@@ -336,8 +349,8 @@ internal static unsafe class SettingsWindow
                 return SwatchBrush();
             case WM_DPICHANGED:
                 var suggested = (RECT*)lParam;
-                CreateControls((uint)HiWord(wParam));
-                SIZE size = WindowSize(s_dpi);
+                int height = CreateControls((uint)HiWord(wParam));
+                SIZE size = WindowSize(s_dpi, height);
                 SetWindowPos(hwnd, IntPtr.Zero, suggested->Left, suggested->Top, size.Cx, size.Cy,
                     SWP_NOZORDER | SWP_NOACTIVATE);
                 return IntPtr.Zero;

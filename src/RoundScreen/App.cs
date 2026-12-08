@@ -10,9 +10,11 @@ namespace RoundScreen;
 /// </summary>
 internal static unsafe class App
 {
-    public const string MainClassName = "RoundScreen.Main";
     public const uint WM_APP_TRAY = WM_APP + 1;
 
+    private const uint WM_APP_WARNING = WM_APP + 2;
+    private const int SaveWarning = 1;
+    private const int StartupWarning = 2;
     private const nuint RebuildTimerId = 1;
     private const uint RebuildDelayMs = 300;
 
@@ -22,6 +24,9 @@ internal static unsafe class App
     private static IntPtr s_foregroundHook;
     private static uint s_taskbarCreatedMessage;
     private static bool s_configDirty;
+    private static bool s_saveWarningIssued;
+    private static bool s_startupWarningIssued;
+    private static bool s_shuttingDown;
 
     public static IntPtr Instance { get; private set; }
 
@@ -29,7 +34,9 @@ internal static unsafe class App
 
     public static IReadOnlyList<MonitorInfo> Monitors { get; private set; } = [];
 
-    public static int Run(bool showSettings)
+    public static bool StartupRegistrationFailed { get; private set; }
+
+    public static int Run(bool showSettings, bool enable)
     {
         Instance = GetModuleHandleW(IntPtr.Zero);
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // No-op when the manifest already did it.
@@ -38,15 +45,23 @@ internal static unsafe class App
         LoadIcons();
 
         Config = ConfigStore.Load();
-        Config.ExecutablePath = Environment.ProcessPath ?? Config.ExecutablePath;
-        ConfigStore.Save(Config);
-        ApplyStartupRegistration();
+        if (enable)
+        {
+            Config.Enabled = true;
+        }
 
-        RegisterWindowClass(MainClassName, &MainWndProc, s_icon, s_smallIcon, IntPtr.Zero, IntPtr.Zero);
+        s_configDirty = !ConfigStore.Save(Config);
+        if (s_configDirty && enable)
+        {
+            throw new IOException("Cannot save enabled state.");
+        }
+        bool startupRegistered = ApplyStartupRegistration();
+
+        RegisterWindowClass(ControlMessages.MainWindowClass, &MainWndProc, s_icon, s_smallIcon, IntPtr.Zero, IntPtr.Zero);
         Overlays.RegisterClass();
         SettingsWindow.RegisterClass(s_icon, s_smallIcon);
 
-        s_main = CreateWindowExW(WS_EX_TOOLWINDOW, MainClassName, "RoundScreen", WS_POPUP, 0, 0, 0, 0,
+        s_main = CreateWindowExW(WS_EX_TOOLWINDOW, ControlMessages.MainWindowClass, "RoundScreen", WS_POPUP, 0, 0, 0, 0,
             IntPtr.Zero, IntPtr.Zero, Instance, IntPtr.Zero);
         if (s_main == IntPtr.Zero)
         {
@@ -56,13 +71,26 @@ internal static unsafe class App
         s_taskbarCreatedMessage = RegisterWindowMessageW("TaskbarCreated");
         Tray.Add(s_main, s_smallIcon, Config.Enabled);
         Rebuild();
+        if (s_configDirty)
+        {
+            QueueWarning(SaveWarning);
+        }
+
+        if (!startupRegistered)
+        {
+            QueueWarning(StartupWarning);
+        }
 
         // Other topmost windows (e.g. the taskbar) jump above us when activated; re-assert on foreground changes.
         s_foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero,
             &OnForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
-        // Let Restart Manager restart us after an installer upgrade, but never after crashes/hangs.
-        RegisterApplicationRestart(null, RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT);
+        // Restart Manager can restore this instance after an upgrade in the same user session.
+        int restartResult = RegisterApplicationRestart(null, RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT);
+        if (restartResult < 0)
+        {
+            Log.Warn($"Cannot register for restart (HRESULT 0x{restartResult:X8})");
+        }
 
         Log.Info($"Started: {Monitors.Count} monitor(s), {Overlays.Count} corner window(s)");
         if (showSettings)
@@ -77,44 +105,50 @@ internal static unsafe class App
     }
 
     /// <summary>Applies a configuration change immediately. Use persist: false for high-frequency changes.</summary>
-    public static void ChangeConfig(Action<AppConfig> change, bool persist = true)
+    public static bool ChangeConfig(Action<AppConfig> change, bool persist = true)
     {
         bool startWithWindows = Config.StartWithWindows;
+        bool wasEnabled = Config.Enabled;
+        string[] excludedMonitors = [.. Config.ExcludedMonitors];
         change(Config);
         Config.Normalize();
 
-        if (Config.StartWithWindows != startWithWindows)
+        bool startupRegistered = true;
+        if (Config.StartWithWindows != startWithWindows && !ApplyStartupRegistration())
         {
-            ApplyStartupRegistration();
+            Config.StartWithWindows = startWithWindows;
+            startupRegistered = false;
+            QueueWarning(StartupWarning);
         }
 
-        Overlays.Apply(Config, Monitors);
-        Tray.Update(Config.Enabled);
-        SettingsWindow.Sync();
         s_configDirty = true;
-        if (persist)
+        if (Config.Enabled && (!wasEnabled || !Config.ExcludedMonitors.SequenceEqual(excludedMonitors)))
         {
-            SaveConfig();
+            Monitors = MonitorCatalog.Enumerate();
         }
-    }
 
-    private static void ReloadConfiguration()
-    {
-        Config = ConfigStore.Load();
-        Config.ExecutablePath = Environment.ProcessPath ?? Config.ExecutablePath;
-        ConfigStore.Save(Config);
-        ApplyStartupRegistration();
         Overlays.Apply(Config, Monitors);
         Tray.Update(Config.Enabled);
         SettingsWindow.Sync();
+        return (!persist || SaveConfig()) && startupRegistered;
     }
 
-    public static void SaveConfig()
+    public static bool SaveConfig()
     {
-        if (s_configDirty && ConfigStore.Save(Config))
+        if (!s_configDirty)
+        {
+            return true;
+        }
+
+        if (ConfigStore.Save(Config))
         {
             s_configDirty = false;
+            s_saveWarningIssued = false;
+            return true;
         }
+
+        QueueWarning(SaveWarning);
+        return false;
     }
 
     /// <summary>Coalesces bursts of display notifications into a single rebuild.</summary>
@@ -128,6 +162,7 @@ internal static unsafe class App
 
     public static void Exit()
     {
+        s_shuttingDown = true;
         // Close settings first: this also ends a modal color dialog it owns, so its nested loop cannot swallow WM_QUIT.
         if (SettingsWindow.Handle != IntPtr.Zero)
         {
@@ -189,6 +224,7 @@ internal static unsafe class App
 
     private static void Shutdown()
     {
+        s_shuttingDown = true;
         if (s_foregroundHook != IntPtr.Zero)
         {
             UnhookWinEvent(s_foregroundHook);
@@ -212,15 +248,44 @@ internal static unsafe class App
         SettingsWindow.MonitorsChanged();
     }
 
-    private static void ApplyStartupRegistration()
+    private static bool ApplyStartupRegistration()
     {
         try
         {
             StartupRegistration.Apply(Config.StartWithWindows, Environment.ProcessPath);
+            StartupRegistrationFailed = false;
+            s_startupWarningIssued = false;
+            return true;
         }
         catch (Exception ex)
         {
             Log.Error("Cannot update Start with Windows registration", ex);
+            StartupRegistrationFailed = true;
+            return false;
+        }
+    }
+
+    private static void QueueWarning(int warning)
+    {
+        if (s_main == IntPtr.Zero || s_shuttingDown ||
+            (warning == SaveWarning ? s_saveWarningIssued : s_startupWarningIssued))
+        {
+            return;
+        }
+
+        if (PostMessageW(s_main, WM_APP_WARNING, warning, IntPtr.Zero) == 0)
+        {
+            Log.Error($"Cannot queue warning (error {Marshal.GetLastPInvokeError()})");
+            return;
+        }
+
+        if (warning == SaveWarning)
+        {
+            s_saveWarningIssued = true;
+        }
+        else
+        {
+            s_startupWarningIssued = true;
         }
     }
 
@@ -267,16 +332,15 @@ internal static unsafe class App
 
     private static IntPtr HandleMainMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam)
     {
-        if (ControlMessages.ConfigurationChanged != 0 && msg == ControlMessages.ConfigurationChanged)
-        {
-            ReloadConfiguration();
-            return IntPtr.Zero;
-        }
-
         if (ControlMessages.ShowSettingsRequested != 0 && msg == ControlMessages.ShowSettingsRequested)
         {
             SettingsWindow.Show();
             return IntPtr.Zero;
+        }
+
+        if (ControlMessages.EnableRequested != 0 && msg == ControlMessages.EnableRequested)
+        {
+            return ChangeConfig(c => c.Enabled = true) ? (IntPtr)1 : IntPtr.Zero;
         }
 
         if (msg == s_taskbarCreatedMessage && msg != 0)
@@ -287,6 +351,17 @@ internal static unsafe class App
 
         switch (msg)
         {
+            case WM_APP_WARNING:
+                if (!s_shuttingDown &&
+                    (wParam == SaveWarning ? s_configDirty : s_startupWarningIssued))
+                {
+                    string message = wParam == SaveWarning
+                        ? "Settings could not be saved. Changes remain active in memory and will be retried."
+                        : "Start with Windows could not be updated.";
+                    MessageBoxW(s_main, $"{message}\n\nDetails: {Log.FilePath}", "RoundScreen", MB_ICONERROR);
+                }
+
+                return IntPtr.Zero;
             case WM_APP_TRAY:
                 HandleTrayMessage(wParam, lParam);
                 return IntPtr.Zero;

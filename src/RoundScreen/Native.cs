@@ -92,17 +92,6 @@ internal unsafe struct MONITORINFOEXW
 }
 
 [StructLayout(LayoutKind.Sequential)]
-internal unsafe struct DISPLAY_DEVICEW
-{
-    public uint cb;
-    public fixed char DeviceName[32];
-    public fixed char DeviceString[128];
-    public uint StateFlags;
-    public fixed char DeviceID[128];
-    public fixed char DeviceKey[128];
-}
-
-[StructLayout(LayoutKind.Sequential)]
 internal unsafe struct NOTIFYICONDATAW
 {
     public uint cbSize;
@@ -199,7 +188,6 @@ internal static unsafe partial class Native
     public const uint TBM_SETPAGESIZE = 0x0415;
     public const uint TBM_SETLINESIZE = 0x0417;
 
-    public const int TB_THUMBTRACK = 5;
     public const int TB_ENDTRACK = 8;
     public const int BN_CLICKED = 0;
     public const int IDOK = 1;
@@ -248,9 +236,6 @@ internal static unsafe partial class Native
 
     // Misc
     public const uint MONITOR_DEFAULTTONEAREST = 2;
-    public const uint MONITORINFOF_PRIMARY = 1;
-    public const uint EDD_GET_DEVICE_INTERFACE_NAME = 1;
-    public const int MDT_EFFECTIVE_DPI = 0;
     public const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
     public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
     public const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
@@ -312,7 +297,7 @@ internal static unsafe partial class Native
     [LibraryImport("user32.dll")]
     public static partial int IsDialogMessageW(IntPtr dialog, MSG* msg);
 
-    [LibraryImport("user32.dll")]
+    [LibraryImport("user32.dll", SetLastError = true)]
     public static partial int PostMessageW(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     [LibraryImport("user32.dll")]
@@ -323,9 +308,6 @@ internal static unsafe partial class Native
 
     [LibraryImport("user32.dll")]
     public static partial int ShowWindow(IntPtr hwnd, int cmd);
-
-    [LibraryImport("user32.dll")]
-    public static partial int EnableWindow(IntPtr hwnd, int enable);
 
     [LibraryImport("user32.dll")]
     public static partial IntPtr GetDlgItem(IntPtr dialog, int id);
@@ -349,18 +331,11 @@ internal static unsafe partial class Native
     [LibraryImport("user32.dll", SetLastError = true)]
     public static partial int SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
 
-    [LibraryImport("user32.dll")]
-    public static partial int EnumDisplayMonitors(IntPtr hdc, RECT* clip,
-        delegate* unmanaged<IntPtr, IntPtr, RECT*, IntPtr, int> callback, IntPtr data);
-
-    [LibraryImport("user32.dll")]
+    [LibraryImport("user32.dll", SetLastError = true)]
     public static partial int GetMonitorInfoW(IntPtr monitor, MONITORINFOEXW* info);
 
     [LibraryImport("user32.dll")]
     public static partial IntPtr MonitorFromPoint(POINT pt, uint flags);
-
-    [LibraryImport("user32.dll")]
-    public static partial int EnumDisplayDevicesW(char* device, uint index, DISPLAY_DEVICEW* displayDevice, uint flags);
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint RegisterWindowMessageW(string name);
@@ -389,13 +364,7 @@ internal static unsafe partial class Native
     [LibraryImport("user32.dll")]
     public static partial int SetForegroundWindow(IntPtr hwnd);
 
-    [LibraryImport("user32.dll")]
-    public static partial int AllowSetForegroundWindow(uint processId);
-
-    [LibraryImport("user32.dll")]
-    public static partial uint GetWindowThreadProcessId(IntPtr hwnd, uint* processId);
-
-    [LibraryImport("user32.dll")]
+    [LibraryImport("user32.dll", SetLastError = true)]
     public static partial int GetCursorPos(POINT* point);
 
     [LibraryImport("user32.dll")]
@@ -403,9 +372,6 @@ internal static unsafe partial class Native
 
     [LibraryImport("user32.dll")]
     public static partial IntPtr LoadCursorW(IntPtr instance, IntPtr name);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial IntPtr FindWindowW(string className, string? windowName);
 
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(IntPtr hwnd);
@@ -457,9 +423,6 @@ internal static unsafe partial class Native
     public static partial int Shell_NotifyIconW(uint message, NOTIFYICONDATAW* data);
 
     // shcore
-    [LibraryImport("shcore.dll")]
-    public static partial int GetDpiForMonitor(IntPtr monitor, int dpiType, uint* dpiX, uint* dpiY);
-
     // comctl32 / comdlg32
     [LibraryImport("comctl32.dll")]
     public static partial int InitCommonControlsEx(INITCOMMONCONTROLSEX* init);

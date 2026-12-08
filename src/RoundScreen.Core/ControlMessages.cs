@@ -3,18 +3,21 @@ using System.Diagnostics;
 
 namespace RoundScreen.Core;
 
-/// <summary>Window-message helpers shared by the overlay and its Command Palette extension.</summary>
+/// <summary>Window-message helpers for communication between application instances.</summary>
 public static partial class ControlMessages
 {
     public const string MainWindowClass = "RoundScreen.Main";
 
     public const uint WM_CLOSE = 0x0010;
 
-    public static uint ConfigurationChanged { get; } =
-        RegisterWindowMessageW("RoundScreen.ConfigurationChanged");
+    private const uint SMTO_ABORTIFHUNG = 0x0002;
+    private const uint SMTO_ERRORONEXIT = 0x0020;
 
     public static uint ShowSettingsRequested { get; } =
         RegisterWindowMessageW("RoundScreen.ShowSettings");
+
+    public static uint EnableRequested { get; } =
+        RegisterWindowMessageW("RoundScreen.Enable");
 
     /// <summary>Asks the running overlay to open its settings window. Returns false when it is not running.</summary>
     public static bool ShowSettings()
@@ -26,18 +29,46 @@ public static partial class ControlMessages
         }
 
         // Lets the overlay bring its settings window to the foreground on our behalf.
-        GetWindowThreadProcessId(hwnd, out uint processId);
+        if (GetWindowThreadProcessId(hwnd, out uint processId) == 0 || processId == 0)
+        {
+            throw new InvalidOperationException($"Cannot identify the running RoundScreen process (error {Marshal.GetLastPInvokeError()}).");
+        }
+
         AllowSetForegroundWindow(processId);
-        return PostMessageW(hwnd, ShowSettingsRequested, IntPtr.Zero, IntPtr.Zero) != 0;
+        if (ShowSettingsRequested == 0 || PostMessageW(hwnd, ShowSettingsRequested, IntPtr.Zero, IntPtr.Zero) == 0)
+        {
+            throw new InvalidOperationException($"Cannot open RoundScreen settings (error {Marshal.GetLastPInvokeError()}).");
+        }
+
+        return true;
     }
 
-    public static void NotifyConfigurationChanged()
+    public static bool Enable()
     {
         IntPtr hwnd = FindWindowW(MainWindowClass, null);
-        if (hwnd != IntPtr.Zero && PostMessageW(hwnd, ConfigurationChanged, IntPtr.Zero, IntPtr.Zero) == 0)
+        if (hwnd == IntPtr.Zero)
         {
-            throw new InvalidOperationException($"Cannot notify RoundScreen (error {Marshal.GetLastPInvokeError()}).");
+            return false;
         }
+
+        if (EnableRequested == 0)
+        {
+            throw new InvalidOperationException("Cannot register the RoundScreen enable message.");
+        }
+
+        IntPtr sent = SendMessageTimeoutW(hwnd, EnableRequested, IntPtr.Zero, IntPtr.Zero,
+            SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 5000, out nuint result);
+        if (sent == IntPtr.Zero)
+        {
+            throw new InvalidOperationException($"Cannot enable RoundScreen (error {Marshal.GetLastPInvokeError()}).");
+        }
+
+        if (result != 1)
+        {
+            throw new InvalidOperationException("The running RoundScreen instance could not enable and save settings. Check the log for details.");
+        }
+
+        return true;
     }
 
     public static void StopRunningInstance()
@@ -48,7 +79,11 @@ public static partial class ControlMessages
             return;
         }
 
-        GetWindowThreadProcessId(hwnd, out uint processId);
+        if (GetWindowThreadProcessId(hwnd, out uint processId) == 0 || processId == 0)
+        {
+            throw new InvalidOperationException($"Cannot identify the running RoundScreen process (error {Marshal.GetLastPInvokeError()}).");
+        }
+
         if (PostMessageW(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero) == 0)
         {
             throw new InvalidOperationException($"Cannot stop RoundScreen (error {Marshal.GetLastPInvokeError()}).");
@@ -74,10 +109,14 @@ public static partial class ControlMessages
     [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial uint RegisterWindowMessageW(string message);
 
-    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
     private static partial int PostMessageW(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
-    [LibraryImport("user32.dll", EntryPoint = "GetWindowThreadProcessId")]
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
+    private static partial IntPtr SendMessageTimeoutW(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam,
+        uint flags, uint timeout, out nuint result);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowThreadProcessId", SetLastError = true)]
     private static partial uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
 
     [LibraryImport("user32.dll", EntryPoint = "AllowSetForegroundWindow")]

@@ -13,12 +13,11 @@ always on top, click-through, never take focus and never receive keyboard or mou
 - Tray icon with **Enable**, **Disable**, **Settings** and **Exit**
 - Built-in native settings window: no extra runtime, opens from the tray or by running `RoundScreen.exe` again
 - Overlay is a single self-contained executable (~3 MB), no runtime required
-- Overlay uses about 4 MB private memory and no CPU while idle: corners are drawn once and only redrawn when settings or monitor layout change
-- Optional PowerToys Command Palette extension with Start, Stop and Configure commands
+- No redraw loop: corners are redrawn when settings or monitor layout change
 
 ## Requirements
 
-Windows 10 version 2004 or later / Windows 11, x64.
+Windows 11 or a supported Windows 10 LTSC/Enterprise release (version 2004 or later), x64.
 
 ## Install
 
@@ -28,20 +27,18 @@ Choose one:
   shortcut. Start RoundScreen from the Start menu after installing.
 - **Portable** – `RoundScreen-<version>-win-x64.zip`. Extract `RoundScreen.exe` anywhere and run it.
 
-### PowerToys Command Palette (optional)
-
-`RoundScreen-<version>-win-x64-cmdpal-unsigned.msix` adds **Start RoundScreen**, **Stop RoundScreen** and
-**Configure RoundScreen** to PowerToys Command Palette (Windows 11 build 22000 or newer, PowerToys installed).
-Configure opens RoundScreen's built-in settings window. RoundScreen itself (MSI or ZIP) must be installed or run once
-so the extension can find `RoundScreen.exe`.
-
-The package is unsigned; this repository does not include a trusted signing certificate. Sign it with a certificate
-whose subject matches the package publisher (`CN=RoundScreen`) before installing it.
-
 ### Upgrade
 
-Install the newer MSI over the old one. A running RoundScreen is closed first and settings are kept.
-It is not restarted automatically; start it from the Start menu or sign in again.
+Install the newer MSI over the old one. Settings are kept. Windows Installer's Restart Manager may close and
+restart a running RoundScreen after the upgrade; it does not start an instance that was already stopped.
+If an upgrade fails, Windows Installer can restore the previous version when rollback is enabled.
+Restart is best effort and depends on installer UI, administrator policy, and the user's session. Windows
+requires the app to have been running for at least 60 seconds before it can restart it. If it does not restart,
+launch RoundScreen from the Start menu. Restart after a system reboot is not registered.
+
+The PowerToys Command Palette extension is no longer distributed. If an earlier extension is installed, remove
+**RoundScreen for Command Palette** from Windows **Settings › Apps › Installed apps**; upgrading the MSI does not
+uninstall that separate package.
 
 ### Uninstall
 
@@ -51,6 +48,8 @@ remove them.
 
 If the installer is elevated with a *different* administrator account, the Start with Windows entry of the signed-in user
 cannot be reached. Turn off **Start with Windows** before uninstalling in that case.
+Uninstall cleanup is best effort. If stopping the app or removing its startup entry fails, uninstall still continues;
+check `%LOCALAPPDATA%\RoundScreen\roundscreen.log` for details.
 
 For the portable version, turn off **Start with Windows** in the settings, exit RoundScreen and delete the executable.
 
@@ -79,6 +78,7 @@ Open **Settings** from the tray icon (or run `RoundScreen.exe` again). Changes a
 
 Invalid values are repaired on load. Errors are written to `%LOCALAPPDATA%\RoundScreen\roundscreen.log`
 (rotated at 512 KB).
+If settings cannot be saved, RoundScreen warns once, keeps changes active in memory and retries on a later save.
 
 ## How it works
 
@@ -89,6 +89,8 @@ The process is per-monitor DPI aware (PerMonitorV2) and rebuilds the corners on 
 and similar notifications.
 
 The overlay is native Win32 through P/Invoke, published with .NET Native AOT. It has no third-party dependencies.
+Monitor DPI is queried using temporary hidden, non-activating windows and refreshed when corners are enabled or a monitor
+is re-included.
 
 ## Limitations
 
@@ -101,11 +103,10 @@ The overlay is native Win32 through P/Invoke, published with .NET Native AOT. It
 
 Requirements:
 
-- .NET 8 SDK (overlay) and .NET 10 SDK (Command Palette extension)
+- .NET 10 SDK
 - Visual Studio 2022 or Build Tools with the **Desktop development with C++** workload (needed by Native AOT)
-- Windows 11 SDK 26100 or newer (needed by the Command Palette extension)
 
-Build all release artifacts (exe, ZIP, MSI, unsigned Command Palette MSIX, `SHA256SUMS.txt`) into `artifacts\`:
+Build the release artifacts (ZIP, MSI and `SHA256SUMS.txt`) into `artifacts\`:
 
 ```powershell
 ./build.ps1 -Version 1.2.0
@@ -117,8 +118,8 @@ Or build the pieces by hand:
 # Debug build
 dotnet build RoundScreen.sln
 
-# Unsigned Command Palette extension MSIX
-dotnet build src\RoundScreen.Companion\RoundScreen.Companion.csproj -c Release -p:AppxPackageSigningEnabled=false
+# Unit tests
+dotnet test RoundScreen.sln -c Release
 
 # Single-file Native AOT executable
 dotnet publish src\RoundScreen\RoundScreen.csproj -c Release -r win-x64 -p:Version=1.2.0 -p:DebugType=none -o artifacts\publish
@@ -135,17 +136,17 @@ The installer project is not part of `RoundScreen.sln` because it needs the publ
 |-------------------------|----------------------------------------------------------------|
 | `src/RoundScreen`            | Win32 app: overlays, Direct2D rendering, tray and settings window |
 | `src/RoundScreen.Core`       | Settings, corner geometry, startup registration and logging  |
-| `src/RoundScreen.Companion`  | Optional PowerToys Command Palette extension (MSIX)           |
+| `tests/RoundScreen.Core.Tests` | Focused configuration and geometry tests                   |
+| `tests/RoundScreen.App.Tests` | Isolated application state and failure-handling tests        |
 | `installer`                  | WiX MSI                                                        |
 | `build.ps1`                  | Release build script                                           |
 | `.github/workflows`          | Release workflow                                               |
 
 ## Release
 
-Push a tag such as `v1.2.0`. The [release workflow](.github/workflows/release.yml) builds the executable, ZIP, MSI and
-unsigned Command Palette MSIX and publishes them with checksums as a GitHub release. The MSIX must be signed
-with a certificate matching its package publisher before installation. The workflow can also be run manually to build
+Push a tag such as `v1.2.0`. The [release workflow](.github/workflows/release.yml) builds the executable, ZIP and MSI
+and publishes them with checksums as a GitHub release. The workflow can also be run manually to build
 artifacts without publishing.
 
 Command-line switches: `--settings` opens the settings window (starting RoundScreen if needed); `--start` enables and
-starts it; `--stop`/`--exit` closes a running instance; `--uninstall` also removes the Start with Windows entry.
+starts it; `--stop` closes a running instance; `--uninstall` also removes the Start with Windows entry.

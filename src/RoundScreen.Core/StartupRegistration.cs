@@ -10,8 +10,13 @@ public static class StartupRegistration
 
     public static void Apply(bool enabled, string? exePath)
     {
+        if (enabled && string.IsNullOrWhiteSpace(exePath))
+        {
+            throw new ArgumentException("Executable path is required when enabling startup.", nameof(exePath));
+        }
+
         using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);
-        if (enabled && !string.IsNullOrEmpty(exePath))
+        if (enabled)
         {
             string command = $"\"{exePath}\"";
             if (!string.Equals(key.GetValue(ValueName) as string, command, StringComparison.OrdinalIgnoreCase))
@@ -25,23 +30,4 @@ public static class StartupRegistration
         }
     }
 
-    public static string? GetExecutablePath()
-    {
-        using RegistryKey? appPaths = Registry.LocalMachine.OpenSubKey(
-            @"Software\Microsoft\Windows\CurrentVersion\App Paths\RoundScreen.exe");
-        string? installPath = appPaths?.GetValue(null) as string;
-        if (!string.IsNullOrWhiteSpace(installPath))
-        {
-            return installPath.Trim('"');
-        }
-
-        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
-        string? command = key?.GetValue(ValueName) as string;
-        if (string.IsNullOrWhiteSpace(command))
-        {
-            return null;
-        }
-
-        return command.Trim().Trim('"');
-    }
 }

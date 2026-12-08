@@ -11,8 +11,8 @@
            Scope="perMachine"
            Compressed="yes">
 
-    <!-- AllowSameVersionUpgrades: reinstalling a rebuilt MSI of the same version replaces it instead of adding a second entry. -->
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <!-- Remove the old version inside the transaction so a failed upgrade can restore it. -->
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="RoundScreen.ico" SourceFile="$(IconPath)" />
@@ -36,24 +36,6 @@
       </File>
     </Component>
 
-    <Component Id="ApplicationPathRegistration" Directory="INSTALLFOLDER" Bitness="always64">
-      <RegistryKey Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\App Paths\RoundScreen.exe">
-        <RegistryValue Type="string" Value="[INSTALLFOLDER]RoundScreen.exe" KeyPath="yes" />
-      </RegistryKey>
-    </Component>
-
-    <!--
-      Close a running instance before InstallValidate, which is where Windows Installer checks for
-      files in use and where an upgrade removes the old product. Restart Manager is not enough on its
-      own: it can be disabled by policy, and the FilesInUse fallback can stall silent installs.
-      This runs the already installed exe, so every released version must support its exit switch.
-    -->
-    <CustomAction Id="CloseRunningApp"
-                  Directory="INSTALLFOLDER"
-                  ExeCommand="&quot;[INSTALLFOLDER]RoundScreen.exe&quot; --exit"
-                  Execute="immediate"
-                  Return="ignore" />
-
     <!--
       On real uninstall (not during an upgrade) stop the running app and remove its
       "Start with Windows" entry. Runs as the installing user so it reaches their HKCU.
@@ -67,9 +49,6 @@
                   Return="ignore" />
 
     <InstallExecuteSequence>
-      <Custom Action="CloseRunningApp"
-              Before="InstallValidate"
-              Condition="Installed OR WIX_UPGRADE_DETECTED" />
       <Custom Action="StopAndUnregister"
               Before="RemoveFiles"
               Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />

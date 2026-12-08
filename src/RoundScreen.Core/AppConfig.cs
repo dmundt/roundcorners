@@ -21,9 +21,6 @@ public sealed class AppConfig
     /// <summary>Corner color as #RRGGBB.</summary>
     public string Color { get; set; } = DefaultColor;
 
-    /// <summary>Last known executable path; used by external controls to start the overlay.</summary>
-    public string ExecutablePath { get; set; } = string.Empty;
-
     /// <summary>Monitor IDs on which no corners are drawn. New monitors are included by default.</summary>
     public List<string> ExcludedMonitors { get; set; } = [];
 

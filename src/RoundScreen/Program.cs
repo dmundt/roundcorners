@@ -29,7 +29,7 @@ internal static class Program
     private static int Run(string[] args)
     {
         string command = args.Length > 0 ? args[0].ToLowerInvariant() : string.Empty;
-        if (command is "--exit" or "--stop")
+        if (command == "--stop")
         {
             return StopRunningInstance() ? 0 : 1;
         }
@@ -41,37 +41,21 @@ internal static class Program
 
         bool startRequested = command == "--start";
         bool settingsRequested = command == "--settings";
-        if (startRequested)
+        if (command.Length != 0 && !startRequested && !settingsRequested)
         {
-            AppConfig config = ConfigStore.Load();
-            config.Enabled = true;
-            config.ExecutablePath = Environment.ProcessPath ?? config.ExecutablePath;
-            ConfigStore.Save(config);
-            try
-            {
-                ControlMessages.NotifyConfigurationChanged();
-            }
-            catch (InvalidOperationException ex)
-            {
-                Log.Error("Cannot notify running instance", ex);
-            }
+            Log.Error($"Unknown command: {command}");
+            return 1;
         }
 
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool createdNew);
-        if (!createdNew)
+        if (!createdNew && !ForwardOrAcquire(mutex, startRequested))
         {
-            // Launching again (e.g. from the Start menu) opens the settings of the running instance.
-            if (!startRequested)
-            {
-                ControlMessages.ShowSettings();
-            }
-
             return 0;
         }
 
         try
         {
-            return App.Run(settingsRequested);
+            return App.Run(settingsRequested, startRequested);
         }
         catch (Exception ex)
         {
@@ -82,9 +66,38 @@ internal static class Program
         }
     }
 
+    private static bool ForwardOrAcquire(Mutex mutex, bool enable)
+    {
+        var timer = Stopwatch.StartNew();
+        while (timer.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            if (enable ? ControlMessages.Enable() : ControlMessages.ShowSettings())
+            {
+                return false;
+            }
+
+            try
+            {
+                if (mutex.WaitOne(0))
+                {
+                    return true;
+                }
+            }
+            catch (AbandonedMutexException)
+            {
+                return true;
+            }
+
+            Thread.Sleep(50);
+        }
+
+        throw new TimeoutException("The running RoundScreen instance did not become ready.");
+    }
+
     /// <summary>Invoked by the MSI on uninstall: remove the Run entry and stop a running instance.</summary>
     private static int Uninstall()
     {
+        bool success = true;
         try
         {
             StartupRegistration.Apply(false, null);
@@ -92,15 +105,19 @@ internal static class Program
         catch (Exception ex)
         {
             Log.Error("Cannot remove Start with Windows registration", ex);
+            success = false;
         }
 
-        StopRunningInstance();
-        return 0;
+        if (!StopRunningInstance())
+        {
+            success = false;
+        }
+
+        return success ? 0 : 1;
     }
 
     /// <summary>
-    /// Invoked by the MSI before it checks for files in use: asks a running instance to exit
-    /// and waits briefly so its executable can be replaced or removed.
+    /// Asks a running instance to exit and waits briefly for it to release the executable.
     /// </summary>
     private static bool StopRunningInstance()
     {
@@ -109,7 +126,8 @@ internal static class Program
             ControlMessages.StopRunningInstance();
             return true;
         }
-        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or
+            UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             Log.Error("Cannot stop running instance", ex);
             return false;
