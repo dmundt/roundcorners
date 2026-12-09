@@ -1,0 +1,11 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!-- Builds the MSI from the Native AOT publish output. Run build.ps1 rather than building this directly. -->
+  <PropertyGroup>
+    <InstallerPlatform Condition="'$(InstallerPlatform)' == ''">x64</InstallerPlatform>
+    <OutputName>RoundCorners-$(Version)-win-$(InstallerPlatform)</OutputName>
+    <RoundCornersPublishDir Condition="'$(RoundCornersPublishDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\publish\</RoundCornersPublishDir>
+    <!-- ICE61 warns about AllowSameVersionUpgrades; same-version replacement is intended. -->
+    <SuppressIces>ICE61</SuppressIces>
+    <DefineConstants>Version=$(Version);PublishDir=$(RoundCornersPublishDir);IconPath=$(MSBuildThisFileDirectory)..\src\RoundCorners\RoundCorners.ico</DefineConstants>
+  </PropertyGroup>
+</Project>
