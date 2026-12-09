@@ -86,7 +86,8 @@ internal static unsafe class App
             &OnForegroundChanged, 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
         // Restart Manager can restore this instance after an upgrade in the same user session.
-        int restartResult = RegisterApplicationRestart(null, RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT);
+        int restartResult = RegisterApplicationRestart(Program.RestartArgument,
+            RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT);
         if (restartResult < 0)
         {
             Log.Warn($"Cannot register for restart (HRESULT 0x{restartResult:X8})");

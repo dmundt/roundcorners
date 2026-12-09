@@ -39,8 +39,10 @@ Uninstall RoundScreen before installing RoundCorners so its old Start with Windo
 
 ### Upgrade
 
-Install newer RoundCorners MSIs over the old one. Settings are kept. Windows Installer's Restart Manager may close and
-restart a running RoundCorners after the upgrade; it does not start an instance that was already stopped.
+Install newer RoundCorners MSIs over the old one or reinstall the same version. Settings are kept. Windows Installer's
+Restart Manager may close and restart a running RoundCorners after installation; it does not start an instance that
+was already stopped. When this version is running before an update, a restart preserves the enabled setting and does
+not open Settings if another instance is already running.
 If an upgrade fails, Windows Installer can restore the previous version when rollback is enabled.
 Restart is best effort and depends on installer UI, administrator policy, and the user's session. Windows
 requires the app to have been running for at least 60 seconds before it can restart it. If it does not restart,
@@ -169,4 +171,5 @@ an annotated tag such as `v1.2.0`. The [release workflow](.github/workflows/rele
 MSI packages with checksums as a GitHub release. It can also be run manually to build artifacts without publishing.
 
 Command-line switches: `--settings` opens the settings window (starting RoundCorners if needed); `--start` enables and
-starts it; `--stop` closes a running instance; `--uninstall` also removes the Start with Windows entry.
+starts it; `--restart` starts it without changing settings or opening Settings in an existing instance; `--stop` closes
+a running instance; `--uninstall` also removes the Start with Windows entry.

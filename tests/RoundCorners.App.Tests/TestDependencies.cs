@@ -45,8 +45,10 @@ namespace RoundCorners.Core
         public static uint EnableRequested => 0xC011;
         public static bool StopFails;
         public static int StopCalls;
-        public static bool ShowSettings() => false;
-        public static bool Enable() => false;
+        public static int ShowSettingsCalls;
+        public static int EnableCalls;
+        public static bool ShowSettings() { ShowSettingsCalls++; return false; }
+        public static bool Enable() { EnableCalls++; return false; }
         public static void StopRunningInstance()
         {
             StopCalls++;
