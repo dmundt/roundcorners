@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace RoundScreen.Core;
+namespace RoundCorners.Core;
 
 /// <summary>Minimal append-only log file with a single rollover. Never throws.</summary>
 public static class Log
@@ -8,7 +8,7 @@ public static class Log
     private const long MaxBytes = 512 * 1024;
     private static readonly object Gate = new();
 
-    public static string FilePath { get; } = Path.Combine(ConfigStore.DirectoryPath, "roundscreen.log");
+    public static string FilePath { get; } = Path.Combine(ConfigStore.DirectoryPath, "roundcorners.log");
 
     public static void Info(string message) => Write("INFO ", message);
 

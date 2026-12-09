@@ -1,17 +1,17 @@
 using System.Runtime.InteropServices;
-using RoundScreen.Core;
-using static RoundScreen.Native;
+using RoundCorners.Core;
+using static RoundCorners.Native;
 
-namespace RoundScreen;
+namespace RoundCorners;
 
 /// <summary>
 /// Small native settings window. Every change applies immediately; there is no OK/Apply step.
 /// Controls are recreated when the DPI or the monitor list changes, which keeps layout code trivial.
 /// </summary>
-internal static unsafe class SettingsWindow
+internal static unsafe partial class SettingsWindow
 {
-    private const string ClassName = "RoundScreen.Settings";
-    private const string Title = "RoundScreen Settings";
+    private const string ClassName = "RoundCorners.Settings";
+    private const string Title = "RoundCorners Settings";
 
     private const int EnableId = 100;
     private const int RadiusId = 101;
@@ -22,8 +22,12 @@ internal static unsafe class SettingsWindow
     private const int PresetFirstId = 110;
     private const int MonitorFirstId = 200;
 
-    private const int ClientWidth = 360;
-    private const int Margin = 16;
+    private const int ClientWidth = 400;
+    private const int Margin = 20;
+    private const uint BS_MULTILINE = 0x00002000;
+    private const uint DT_WORDBREAK = 0x00000010;
+    private const uint DT_CALCRECT = 0x00000400;
+    private const uint DT_NOPREFIX = 0x00000800;
 
     private static readonly (string Text, int Radius)[] Presets =
         [("Small", 16), ("Medium", 24), ("Large", 36), ("OLED", 48)];
@@ -154,19 +158,18 @@ internal static unsafe class SettingsWindow
     {
         DestroyControls();
         s_dpi = dpi;
-        s_font = CreateFontW(-Scale(12, dpi), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
+        s_font = CreateFontW(-Scale(14, dpi), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
 
         AppConfig config = App.Config;
         const int width = ClientWidth - (2 * Margin);
-        int y = Margin;
+        int y = 16;
 
-        Add("BUTTON", "&Enable rounded corners", BS_AUTOCHECKBOX | WS_TABSTOP, EnableId, Margin, y, width, 20);
-        y += 36;
+        Add("BUTTON", "&Enable rounded corners", BS_AUTOCHECKBOX | WS_TABSTOP, EnableId, Margin, y, width, 24);
+        y += 34;
 
-        Add("STATIC", "Corner &radius", SS_LEFT, 0, Margin, y, 200, 20);
-        Add("STATIC", $"{config.Radius} px", SS_RIGHT, RadiusValueId, ClientWidth - Margin - 80, y, 80, 20);
-        y += 22;
-
+        Add("STATIC", $"{config.Radius} px", SS_RIGHT, RadiusValueId, ClientWidth - Margin - 80, y, 80, 22);
+        Add("STATIC", "Corner &radius:", SS_LEFT, 0, Margin, y, width - 88, 22);
+        y += 24;
         IntPtr slider = Add("msctls_trackbar32", null, TBS_NOTICKS | WS_TABSTOP, RadiusId, Margin - 6, y, width + 12, 30);
         SendMessageW(slider, TBM_SETRANGEMIN, 0, AppConfig.MinRadius);
         SendMessageW(slider, TBM_SETRANGEMAX, 0, AppConfig.MaxRadius);
@@ -178,34 +181,86 @@ internal static unsafe class SettingsWindow
         for (int i = 0; i < Presets.Length; i++)
         {
             Add("BUTTON", $"{Presets[i].Text} ({Presets[i].Radius})", BS_PUSHBUTTON | WS_TABSTOP,
-                PresetFirstId + i, Margin + (i * (presetWidth + 8)), y, presetWidth, 26);
+                PresetFirstId + i, Margin + (i * (presetWidth + 8)), y, presetWidth, 30);
         }
 
-        y += 44;
-        Add("STATIC", "Corner color", SS_LEFT, 0, Margin, y + 4, 160, 20);
-        Add("STATIC", null, SS_LEFT | WS_BORDER, SwatchId, ClientWidth - Margin - 130, y, 26, 26);
-        Add("BUTTON", "&Choose…", BS_PUSHBUTTON | WS_TABSTOP, ChooseColorId, ClientWidth - Margin - 96, y, 96, 26);
+        y += 40;
+        Add("STATIC", "Corner color:", SS_LEFT, 0, Margin, y + 5, 160, 22);
+        Add("STATIC", null, SS_LEFT | WS_BORDER, SwatchId, ClientWidth - Margin - 140, y, 30, 30);
+        Add("BUTTON", "&Choose…", BS_PUSHBUTTON | WS_TABSTOP, ChooseColorId, ClientWidth - Margin - 100, y, 100, 30);
         y += 42;
 
-        Add("STATIC", "Show corners on these monitors:", SS_LEFT, 0, Margin, y, width, 20);
-        y += 24;
+        Add("STATIC", "Show corners on these monitors:", SS_LEFT, 0, Margin, y, width, 22);
+        y += 26;
         s_monitorIds.Clear();
         foreach (MonitorInfo monitor in App.Monitors)
         {
-            Add("BUTTON", MonitorCatalog.Describe(monitor), BS_AUTOCHECKBOX | WS_TABSTOP,
-                MonitorFirstId + s_monitorIds.Count, Margin + 8, y, width - 8, 20);
+            string description = MonitorCatalog.Describe(monitor);
+            int height = MonitorControlHeight(description, width - 8);
+            Add("BUTTON", description.Replace("&", "&&"), BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP,
+                MonitorFirstId + s_monitorIds.Count, Margin + 8, y, width - 8, height);
             s_monitorIds.Add(monitor.Id);
-            y += 24;
+            y += height;
         }
 
         y += 12;
-        Add("BUTTON", "Start with &Windows", BS_AUTOCHECKBOX | WS_TABSTOP, StartupId, Margin, y, width, 20);
-        y += 38;
-        Add("BUTTON", "Close", BS_DEFPUSHBUTTON | WS_TABSTOP, IDCANCEL, ClientWidth - Margin - 88, y, 88, 26);
+        Add("BUTTON", "Start with &Windows", BS_AUTOCHECKBOX | WS_TABSTOP, StartupId, Margin, y, width, 24);
+        y += 36;
+        Add("BUTTON", "Close", BS_DEFPUSHBUTTON | WS_TABSTOP, IDCANCEL, ClientWidth - Margin - 100, y, 100, 30);
 
         Sync();
-        return y + 26 + Margin;
+        return y + 30 + 16;
     }
+
+    private static int MonitorControlHeight(string text, int width)
+    {
+        IntPtr dc = GetDC(s_hwnd);
+        if (dc == IntPtr.Zero)
+        {
+            Log.Warn("Cannot measure monitor label: cannot get device context.");
+            return 40;
+        }
+
+        try
+        {
+            IntPtr previous = SelectObject(dc, s_font);
+            if (previous == IntPtr.Zero || previous == new IntPtr(-1))
+            {
+                Log.Warn("Cannot measure monitor label: cannot select font.");
+                return 40;
+            }
+
+            try
+            {
+                var rect = new RECT { Right = Scale(width - 32, s_dpi) };
+                int textHeight = DrawTextW(dc, text, text.Length, &rect, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+                if (textHeight == 0)
+                {
+                    Log.Warn("Cannot measure monitor label text.");
+                    return 40;
+                }
+
+                return Math.Max(24, (int)(((long)textHeight * 96 + s_dpi - 1) / s_dpi) + 4);
+            }
+            finally
+            {
+                SelectObject(dc, previous);
+            }
+        }
+        finally
+        {
+            ReleaseDC(s_hwnd, dc);
+        }
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial IntPtr GetDC(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    private static partial int ReleaseDC(IntPtr hwnd, IntPtr dc);
+
+    [LibraryImport("user32.dll", EntryPoint = "DrawTextW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int DrawTextW(IntPtr dc, string text, int length, RECT* rect, uint format);
 
     private static IntPtr Add(string className, string? text, uint style, int id, int x, int y, int width, int height)
     {

@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>RoundScreen</AssemblyName>
-    <RootNamespace>RoundScreen</RootNamespace>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>RoundCorners</AssemblyName>
+    <RootNamespace>RoundCorners</RootNamespace>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>RoundScreen.ico</ApplicationIcon>
+    <ApplicationIcon>RoundCorners.ico</ApplicationIcon>
 
     <!-- Native AOT: one small native executable, fast start, low memory, no runtime required. -->
     <PublishAot>true</PublishAot>
@@ -18,6 +18,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RoundScreen.Core\RoundScreen.Core.csproj" />
+    <ProjectReference Include="..\RoundCorners.Core\RoundCorners.Core.csproj" />
   </ItemGroup>
 </Project>

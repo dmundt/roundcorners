@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace RoundScreen;
+namespace RoundCorners;
 
 #pragma warning disable SA1307, SA1310, IDE1006 // Win32 names are kept as documented.
 
@@ -132,7 +132,7 @@ internal unsafe struct CHOOSECOLORW
     public IntPtr lpTemplateName;
 }
 
-/// <summary>Win32 declarations used by RoundScreen. Only what is needed.</summary>
+/// <summary>Win32 declarations used by RoundCorners. Only what is needed.</summary>
 internal static unsafe partial class Native
 {
     // Window styles

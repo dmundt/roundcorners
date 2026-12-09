@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <!--
-    Per-machine install to Program Files\RoundScreen.
+    Per-machine install to Program Files\RoundCorners.
     UpgradeCode must never change: MajorUpgrade uses it to replace older versions in place.
   -->
-  <Package Name="RoundScreen"
-           Manufacturer="RoundScreen"
+  <Package Name="RoundCorners"
+           Manufacturer="RoundCorners"
            Version="$(Version)"
            UpgradeCode="7C1E6F4A-3B2D-4E8F-9A61-2D5C8B0E7F13"
            Scope="perMachine"
@@ -15,34 +15,34 @@
     <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
-    <Icon Id="RoundScreen.ico" SourceFile="$(IconPath)" />
-    <Property Id="ARPPRODUCTICON" Value="RoundScreen.ico" />
+    <Icon Id="RoundCorners.ico" SourceFile="$(IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="RoundCorners.ico" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/dmundt/roundcorners" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="RoundScreen" />
+      <Directory Id="INSTALLFOLDER" Name="RoundCorners" />
     </StandardDirectory>
 
     <Component Id="MainExecutable" Directory="INSTALLFOLDER" Bitness="always64">
-      <File Id="RoundScreenExe" Source="$(PublishDir)RoundScreen.exe" KeyPath="yes">
+      <File Id="RoundCornersExe" Source="$(PublishDir)RoundCorners.exe" KeyPath="yes">
         <Shortcut Id="StartMenuShortcut"
                   Directory="ProgramMenuFolder"
-                  Name="RoundScreen"
+                  Name="RoundCorners"
                   Description="Rounded display corners"
                   WorkingDirectory="INSTALLFOLDER"
                   Advertise="yes"
-                  Icon="RoundScreen.ico" />
+                  Icon="RoundCorners.ico" />
       </File>
     </Component>
 
     <!--
       On real uninstall (not during an upgrade) stop the running app and remove its
       "Start with Windows" entry. Runs as the installing user so it reaches their HKCU.
-      User settings in %LOCALAPPDATA%\RoundScreen are intentionally kept.
+      User settings in %LOCALAPPDATA%\RoundCorners are intentionally kept.
     -->
     <CustomAction Id="StopAndUnregister"
-                  FileRef="RoundScreenExe"
+                  FileRef="RoundCornersExe"
                   ExeCommand="--uninstall"
                   Execute="deferred"
                   Impersonate="yes"

@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using RoundScreen.Core;
-using static RoundScreen.Native;
+using RoundCorners.Core;
+using static RoundCorners.Native;
 
-namespace RoundScreen;
+namespace RoundCorners;
 
 /// <summary>
 /// Application core: a hidden top-level window receives display, power, session and tray notifications.
@@ -61,7 +61,7 @@ internal static unsafe class App
         Overlays.RegisterClass();
         SettingsWindow.RegisterClass(s_icon, s_smallIcon);
 
-        s_main = CreateWindowExW(WS_EX_TOOLWINDOW, ControlMessages.MainWindowClass, "RoundScreen", WS_POPUP, 0, 0, 0, 0,
+        s_main = CreateWindowExW(WS_EX_TOOLWINDOW, ControlMessages.MainWindowClass, "RoundCorners", WS_POPUP, 0, 0, 0, 0,
             IntPtr.Zero, IntPtr.Zero, Instance, IntPtr.Zero);
         if (s_main == IntPtr.Zero)
         {
@@ -358,7 +358,7 @@ internal static unsafe class App
                     string message = wParam == SaveWarning
                         ? "Settings could not be saved. Changes remain active in memory and will be retried."
                         : "Start with Windows could not be updated.";
-                    MessageBoxW(s_main, $"{message}\n\nDetails: {Log.FilePath}", "RoundScreen", MB_ICONERROR);
+                    MessageBoxW(s_main, $"{message}\n\nDetails: {Log.FilePath}", "RoundCorners", MB_ICONERROR);
                 }
 
                 return IntPtr.Zero;

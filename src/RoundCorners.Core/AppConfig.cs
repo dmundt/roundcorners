@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 
-namespace RoundScreen.Core;
+namespace RoundCorners.Core;
 
-/// <summary>User settings persisted to %LOCALAPPDATA%\RoundScreen\config.json.</summary>
+/// <summary>User settings persisted to %LOCALAPPDATA%\RoundCorners\config.json.</summary>
 public sealed class AppConfig
 {
     public const int MinRadius = 5;

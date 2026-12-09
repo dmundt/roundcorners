@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using RoundScreen.Core;
+using RoundCorners.Core;
 
-namespace RoundScreen;
+namespace RoundCorners;
 
 /// <summary>
 /// Renders an anti-aliased corner mask with Direct2D into a GDI device context

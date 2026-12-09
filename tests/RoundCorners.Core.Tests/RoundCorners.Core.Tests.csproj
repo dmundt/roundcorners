@@ -7,6 +7,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
     <PackageReference Include="NUnit" Version="4.2.2" />
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
-    <ProjectReference Include="..\..\src\RoundScreen.Core\RoundScreen.Core.csproj" />
+    <ProjectReference Include="..\..\src\RoundCorners.Core\RoundCorners.Core.csproj" />
   </ItemGroup>
 </Project>

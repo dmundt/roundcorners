@@ -1,7 +1,7 @@
-using RoundScreen.Core;
-using static RoundScreen.Native;
+using RoundCorners.Core;
+using static RoundCorners.Native;
 
-namespace RoundScreen;
+namespace RoundCorners;
 
 /// <summary>Notification area icon and its context menu.</summary>
 internal static unsafe class Tray
@@ -97,7 +97,7 @@ internal static unsafe class Tray
             uCallbackMessage = App.WM_APP_TRAY,
             hIcon = s_icon,
         };
-        CopyTo(enabled ? "RoundScreen" : "RoundScreen (disabled)", data.szTip, 128);
+        CopyTo(enabled ? "RoundCorners" : "RoundCorners (disabled)", data.szTip, 128);
         return data;
     }
 }

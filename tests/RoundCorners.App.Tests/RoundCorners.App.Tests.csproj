@@ -11,9 +11,11 @@
     <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\..\src\RoundScreen\App.cs" Link="App.cs" />
-    <Compile Include="..\..\src\RoundScreen\Program.cs" Link="Program.cs" />
-    <Compile Include="..\..\src\RoundScreen\Native.cs" Link="Native.cs" />
-    <Compile Include="..\..\src\RoundScreen.Core\AppConfig.cs" Link="AppConfig.cs" />
+    <Compile Include="..\..\src\RoundCorners\App.cs" Link="App.cs" />
+    <Compile Include="..\..\src\RoundCorners\CornerRenderer.cs" Link="CornerRenderer.cs" />
+    <Compile Include="..\..\src\RoundCorners\Program.cs" Link="Program.cs" />
+    <Compile Include="..\..\src\RoundCorners\Native.cs" Link="Native.cs" />
+    <Compile Include="..\..\src\RoundCorners.Core\AppConfig.cs" Link="AppConfig.cs" />
+    <Compile Include="..\..\src\RoundCorners.Core\CornerLayout.cs" Link="CornerLayout.cs" />
   </ItemGroup>
 </Project>

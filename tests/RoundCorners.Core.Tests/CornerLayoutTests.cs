@@ -1,7 +1,7 @@
 using NUnit.Framework;
-using RoundScreen.Core;
+using RoundCorners.Core;
 
-namespace RoundScreen.Core.Tests;
+namespace RoundCorners.Core.Tests;
 
 public sealed class CornerLayoutTests
 {
@@ -42,5 +42,44 @@ public sealed class CornerLayoutTests
     {
         int radius = CornerLayout.ScaleRadius(100, 192, new PixelRect(0, 0, 60, 30));
         Assert.That(radius, Is.EqualTo(15));
+    }
+
+    [TestCase(5, 0u, 5)]
+    [TestCase(5, 144u, 8)]
+    [TestCase(1, 48u, 1)]
+    public void ScalesRadiusWithDefaultDpiAndRoundsHalfUp(int radius, uint dpi, int expected)
+    {
+        Assert.That(CornerLayout.ScaleRadius(radius, dpi, new PixelRect(0, 0, 100, 100)), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void PlacesAllFourCornersWithinMonitorBounds()
+    {
+        MonitorInfo[] monitors = [new("monitor", "display", new(-100, 20, 200, 220), 96, true)];
+
+        List<CornerPlacement> corners = CornerLayout.Plan(new AppConfig { Radius = 20 }, monitors);
+
+        Assert.That(corners, Is.EqualTo(new[]
+        {
+            new CornerPlacement(Corner.TopLeft, new(-100, 20, -80, 40)),
+            new CornerPlacement(Corner.TopRight, new(180, 20, 200, 40)),
+            new CornerPlacement(Corner.BottomLeft, new(-100, 200, -80, 220)),
+            new CornerPlacement(Corner.BottomRight, new(180, 200, 200, 220)),
+        }));
+    }
+
+    [Test]
+    public void ExcludesOnlyTheExactMonitorId()
+    {
+        MonitorInfo[] monitors =
+        [
+            new("display-a", "display-a", new(0, 0, 100, 100), 96, true),
+            new("DISPLAY-A", "DISPLAY-A", new(100, 0, 200, 100), 96, false),
+        ];
+
+        List<CornerPlacement> corners = CornerLayout.Plan(new AppConfig { ExcludedMonitors = ["display-a"] }, monitors);
+
+        Assert.That(corners, Has.Count.EqualTo(4));
+        Assert.That(corners[0].Bounds.Left, Is.EqualTo(100));
     }
 }

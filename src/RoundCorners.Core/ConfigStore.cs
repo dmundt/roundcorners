@@ -1,13 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace RoundScreen.Core;
+namespace RoundCorners.Core;
 
 /// <summary>Loads and saves <see cref="AppConfig"/> as a single JSON file.</summary>
 public static class ConfigStore
 {
     public static string DirectoryPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RoundScreen");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RoundCorners");
 
     public static string FilePath { get; } = Path.Combine(DirectoryPath, "config.json");
 

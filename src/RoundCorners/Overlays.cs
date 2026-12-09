@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using RoundScreen.Core;
-using static RoundScreen.Native;
+using RoundCorners.Core;
+using static RoundCorners.Native;
 
-namespace RoundScreen;
+namespace RoundCorners;
 
 /// <summary>
 /// Owns the corner overlay windows. Each enabled monitor gets four tiny layered windows (one per corner),
@@ -11,7 +11,7 @@ namespace RoundScreen;
 /// </summary>
 internal static unsafe class Overlays
 {
-    public const string ClassName = "RoundScreen.Corner";
+    public const string ClassName = "RoundCorners.Corner";
 
     private static readonly List<IntPtr> Windows = [];
     private static bool s_affinityWarningLogged;
@@ -87,7 +87,7 @@ internal static unsafe class Overlays
     {
         IntPtr hwnd = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
-            ClassName, "RoundScreen corner", WS_POPUP, 0, 0, 0, 0,
+            ClassName, "RoundCorners corner", WS_POPUP, 0, 0, 0, 0,
             IntPtr.Zero, IntPtr.Zero, App.Instance, IntPtr.Zero);
 
         // Physical rounded corners never show up in screenshots or recordings; neither should ours.

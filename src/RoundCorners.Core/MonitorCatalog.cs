@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace RoundScreen.Core;
+namespace RoundCorners.Core;
 
 /// <summary>Enumerates attached monitors and describes them for the settings UI.</summary>
 public static unsafe partial class MonitorCatalog
@@ -28,11 +28,16 @@ public static unsafe partial class MonitorCatalog
                 throw new InvalidOperationException("Cannot enumerate display monitors.");
             }
 
+            Dictionary<string, string> friendlyNames = MonitorFriendlyNames.Read();
             var monitors = new List<MonitorInfo>(state.Handles.Count);
             foreach (IntPtr monitor in state.Handles)
             {
                 if (TryGetInfo(monitor, out MonitorInfo info))
                 {
+                    if (friendlyNames.TryGetValue(info.Id, out string? friendlyName))
+                    {
+                        info = info with { FriendlyName = friendlyName };
+                    }
                     monitors.Add(info);
                 }
             }
@@ -52,6 +57,10 @@ public static unsafe partial class MonitorCatalog
     {
         string number = new(monitor.DeviceName.Reverse().TakeWhile(char.IsAsciiDigit).Reverse().ToArray());
         string name = number.Length > 0 ? $"Display {number}" : monitor.DeviceName;
+        if (!string.IsNullOrWhiteSpace(monitor.FriendlyName))
+        {
+            name += $" — {monitor.FriendlyName.Trim()}";
+        }
         string primary = monitor.IsPrimary ? " (primary)" : string.Empty;
         return $"{name} — {monitor.Bounds.Width} × {monitor.Bounds.Height}{primary}";
     }

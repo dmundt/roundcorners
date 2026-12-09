@@ -1,12 +1,12 @@
 using System.Diagnostics;
-using RoundScreen.Core;
-using static RoundScreen.Native;
+using RoundCorners.Core;
+using static RoundCorners.Native;
 
-namespace RoundScreen;
+namespace RoundCorners;
 
 internal static class Program
 {
-    private const string MutexName = @"Local\RoundScreen.SingleInstance";
+    private const string MutexName = @"Local\RoundCorners.SingleInstance";
 
     [STAThread]
     private static int Main(string[] args)
@@ -60,8 +60,8 @@ internal static class Program
         catch (Exception ex)
         {
             Log.Error("Fatal error", ex);
-            MessageBoxW(IntPtr.Zero, $"RoundScreen could not start.\n\n{ex.Message}\n\nDetails: {Log.FilePath}",
-                "RoundScreen", MB_ICONERROR);
+            MessageBoxW(IntPtr.Zero, $"RoundCorners could not start.\n\n{ex.Message}\n\nDetails: {Log.FilePath}",
+                "RoundCorners", MB_ICONERROR);
             return 1;
         }
     }
@@ -91,7 +91,7 @@ internal static class Program
             Thread.Sleep(50);
         }
 
-        throw new TimeoutException("The running RoundScreen instance did not become ready.");
+        throw new TimeoutException("The running RoundCorners instance did not become ready.");
     }
 
     /// <summary>Invoked by the MSI on uninstall: remove the Run entry and stop a running instance.</summary>

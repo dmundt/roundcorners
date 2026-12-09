@@ -1,7 +1,7 @@
 using NUnit.Framework;
-using RoundScreen.Core;
+using RoundCorners.Core;
 
-namespace RoundScreen.Core.Tests;
+namespace RoundCorners.Core.Tests;
 
 public sealed class StartupRegistrationTests
 {

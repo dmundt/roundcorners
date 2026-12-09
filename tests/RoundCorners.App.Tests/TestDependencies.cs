@@ -1,7 +1,5 @@
-namespace RoundScreen.Core
+namespace RoundCorners.Core
 {
-    public sealed class MonitorInfo;
-
     public static class MonitorCatalog
     {
         public static int Calls;
@@ -16,10 +14,12 @@ namespace RoundScreen.Core
     {
         public static bool Result = true;
         public static int Calls;
+        public static readonly List<int> SavedRadii = [];
         public static AppConfig Load() => new();
         public static bool Save(AppConfig config)
         {
             Calls++;
+            SavedRadii.Add(config.Radius);
             return Result;
         }
     }
@@ -40,7 +40,7 @@ namespace RoundScreen.Core
 
     public static class ControlMessages
     {
-        public const string MainWindowClass = "RoundScreen.Test";
+        public const string MainWindowClass = "RoundCorners.Test";
         public static uint ShowSettingsRequested => 0xC010;
         public static uint EnableRequested => 0xC011;
         public static bool StopFails;
@@ -67,7 +67,7 @@ namespace RoundScreen.Core
     }
 }
 
-namespace RoundScreen
+namespace RoundCorners
 {
     internal static class Overlays
     {
@@ -81,9 +81,10 @@ namespace RoundScreen
 
     internal static class SettingsWindow
     {
+        public static int ShowCalls;
         public static IntPtr Handle => IntPtr.Zero;
         public static void RegisterClass(IntPtr icon, IntPtr smallIcon) { }
-        public static void Show() { }
+        public static void Show() => ShowCalls++;
         public static void Sync() { }
         public static void MonitorsChanged() { }
     }

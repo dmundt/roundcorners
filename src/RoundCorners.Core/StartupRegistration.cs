@@ -1,12 +1,12 @@
 using Microsoft.Win32;
 
-namespace RoundScreen.Core;
+namespace RoundCorners.Core;
 
 /// <summary>Start with Windows via the per-user Run key.</summary>
 public static class StartupRegistration
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "RoundScreen";
+    private const string ValueName = "RoundCorners";
 
     public static void Apply(bool enabled, string? exePath)
     {

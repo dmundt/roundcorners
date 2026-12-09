@@ -1,9 +1,9 @@
 using System.Reflection;
 using NUnit.Framework;
-using RoundScreen;
-using RoundScreen.Core;
+using RoundCorners;
+using RoundCorners.Core;
 
-namespace RoundScreen.Tests;
+namespace RoundCorners.Tests;
 
 [NonParallelizable]
 public sealed class AppBehaviorTests
@@ -14,7 +14,10 @@ public sealed class AppBehaviorTests
         ConfigStore.Result = true;
         App.SaveConfig();
         ConfigStore.Calls = 0;
+        ConfigStore.SavedRadii.Clear();
         App.Config.Enabled = false;
+        App.Config.Radius = AppConfig.DefaultRadius;
+        App.Config.Color = AppConfig.DefaultColor;
         App.Config.StartWithWindows = true;
         App.Config.ExcludedMonitors.Clear();
         StartupRegistration.Fail = false;
@@ -23,6 +26,7 @@ public sealed class AppBehaviorTests
         ControlMessages.StopCalls = 0;
         MonitorCatalog.Calls = 0;
         Overlays.ApplyCalls = 0;
+        SettingsWindow.ShowCalls = 0;
         Log.Errors = 0;
     }
 
@@ -78,6 +82,108 @@ public sealed class AppBehaviorTests
             Assert.That(App.Config.StartWithWindows, Is.True);
             Assert.That(App.StartupRegistrationFailed, Is.True);
             Assert.That(Log.Errors, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void StartupRegistrationCanBeRetriedAfterFailure()
+    {
+        StartupRegistration.Fail = true;
+        Assert.That(App.ChangeConfig(config => config.StartWithWindows = false), Is.False);
+
+        StartupRegistration.Fail = false;
+        Assert.That(App.ChangeConfig(config => config.StartWithWindows = false), Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(App.Config.StartWithWindows, Is.False);
+            Assert.That(App.StartupRegistrationFailed, Is.False);
+            Assert.That(StartupRegistration.Calls, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void FailedSaveIsRetriedWithTheLatestNormalizedSettings()
+    {
+        ConfigStore.Result = false;
+        Assert.That(App.ChangeConfig(config => config.Radius = 500), Is.False);
+        Assert.That(App.Config.Radius, Is.EqualTo(AppConfig.MaxRadius));
+
+        ConfigStore.Result = true;
+        Assert.That(App.ChangeConfig(config => config.Radius = 30), Is.True);
+        Assert.That(App.SaveConfig(), Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(App.Config.Radius, Is.EqualTo(30));
+            Assert.That(ConfigStore.Calls, Is.EqualTo(2));
+            Assert.That(ConfigStore.SavedRadii, Is.EqualTo(new[] { AppConfig.MaxRadius, 30 }));
+            Assert.That(Overlays.ApplyCalls, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void EditingAppearanceWhileEnabledDoesNotReenumerateMonitors()
+    {
+        App.Config.Enabled = true;
+
+        Assert.That(App.ChangeConfig(config => config.Color = "#aabbcc"), Is.True);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(App.Config.Color, Is.EqualTo("#AABBCC"));
+            Assert.That(MonitorCatalog.Calls, Is.Zero);
+            Assert.That(Overlays.ApplyCalls, Is.EqualTo(1));
+            Assert.That(ConfigStore.Calls, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void UnknownCommandFailsWithoutStoppingOrChangingStartup()
+    {
+        MethodInfo run = typeof(Program).GetMethod("Run", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        int result = (int)run.Invoke(null, [new[] { "--unknown" }])!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(1));
+            Assert.That(ControlMessages.StopCalls, Is.Zero);
+            Assert.That(StartupRegistration.Calls, Is.Zero);
+            Assert.That(Log.Errors, Is.EqualTo(1));
+        });
+    }
+
+    [TestCase(false, 0)]
+    [TestCase(true, 1)]
+    public void StopCommandReportsWhetherTheRunningInstanceStopped(bool stopFails, int expected)
+    {
+        ControlMessages.StopFails = stopFails;
+        MethodInfo run = typeof(Program).GetMethod("Run", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        int result = (int)run.Invoke(null, [new[] { "--STOP" }])!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(expected));
+            Assert.That(ControlMessages.StopCalls, Is.EqualTo(1));
+            Assert.That(StartupRegistration.Calls, Is.Zero);
+            Assert.That(Log.Errors, Is.EqualTo(stopFails ? 1 : 0));
+        });
+    }
+
+    [Test]
+    public void SettingsRequestOpensSettingsWithoutChangingConfiguration()
+    {
+        MethodInfo handler = typeof(App).GetMethod("HandleMainMessage", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        handler.Invoke(null, [IntPtr.Zero, ControlMessages.ShowSettingsRequested, IntPtr.Zero, IntPtr.Zero]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SettingsWindow.ShowCalls, Is.EqualTo(1));
+            Assert.That(ConfigStore.Calls, Is.Zero);
+            Assert.That(MonitorCatalog.Calls, Is.Zero);
         });
     }
 

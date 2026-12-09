@@ -1,4 +1,4 @@
-namespace RoundScreen.Core;
+namespace RoundCorners.Core;
 
 public enum Corner
 {
@@ -21,7 +21,11 @@ public readonly record struct PixelRect(int Left, int Top, int Right, int Bottom
 /// <param name="Bounds">Full monitor rectangle in physical pixels.</param>
 /// <param name="Dpi">Effective DPI of the monitor (96 = 100%).</param>
 /// <param name="IsPrimary">Whether this is the primary monitor.</param>
-public readonly record struct MonitorInfo(string Id, string DeviceName, PixelRect Bounds, uint Dpi, bool IsPrimary);
+public readonly record struct MonitorInfo(string Id, string DeviceName, PixelRect Bounds, uint Dpi, bool IsPrimary)
+{
+    /// <summary>Monitor name reported by Windows, when available.</summary>
+    public string? FriendlyName { get; init; }
+}
 
 public readonly record struct CornerPlacement(Corner Corner, PixelRect Bounds);
 
