@@ -24,6 +24,8 @@ public sealed class AppBehaviorTests
         StartupRegistration.Calls = 0;
         ControlMessages.StopFails = false;
         ControlMessages.StopCalls = 0;
+        ControlMessages.ShowSettingsCalls = 0;
+        ControlMessages.EnableCalls = 0;
         MonitorCatalog.Calls = 0;
         Overlays.ApplyCalls = 0;
         SettingsWindow.ShowCalls = 0;
@@ -152,6 +154,56 @@ public sealed class AppBehaviorTests
             Assert.That(StartupRegistration.Calls, Is.Zero);
             Assert.That(Log.Errors, Is.EqualTo(1));
         });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RestartDoesNotForwardToAnAlreadyRunningInstance(bool enabled)
+    {
+        App.Config.Enabled = enabled;
+        using var mutex = new Mutex();
+        using var owned = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var owner = new Thread(() =>
+        {
+            mutex.WaitOne();
+            owned.Set();
+            release.Wait();
+            mutex.ReleaseMutex();
+        });
+        owner.Start();
+        try
+        {
+            Assert.That(owned.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            MethodInfo forward = typeof(Program).GetMethod("ForwardOrAcquire", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+            bool acquired = (bool)forward.Invoke(null, [mutex, false, true])!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(acquired, Is.False);
+                Assert.That(ControlMessages.ShowSettingsCalls, Is.Zero);
+                Assert.That(ControlMessages.EnableCalls, Is.Zero);
+                Assert.That(App.Config.Enabled, Is.EqualTo(enabled));
+            });
+        }
+        finally
+        {
+            release.Set();
+            owner.Join();
+        }
+    }
+
+    [Test]
+    public void RestartAcquiresAReleasedInstanceMutex()
+    {
+        using var mutex = new Mutex();
+        MethodInfo forward = typeof(Program).GetMethod("ForwardOrAcquire", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        bool acquired = (bool)forward.Invoke(null, [mutex, false, true])!;
+
+        Assert.That(acquired, Is.True);
+        mutex.ReleaseMutex();
     }
 
     [TestCase(false, 0)]

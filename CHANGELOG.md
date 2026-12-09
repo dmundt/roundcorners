@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Show "Round Corners" in the tray icon tooltip.
+
+### Fixed
+
+- Avoid opening Settings when Windows restarts RoundCorners while another instance is already running.
+
 ## [0.9.1] - 2026-12-09
 
 ### Added

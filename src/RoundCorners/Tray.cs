@@ -97,7 +97,7 @@ internal static unsafe class Tray
             uCallbackMessage = App.WM_APP_TRAY,
             hIcon = s_icon,
         };
-        CopyTo(enabled ? "RoundCorners" : "RoundCorners (disabled)", data.szTip, 128);
+        CopyTo(enabled ? "Round Corners" : "Round Corners (disabled)", data.szTip, 128);
         return data;
     }
 }

@@ -7,6 +7,7 @@ namespace RoundCorners;
 internal static class Program
 {
     private const string MutexName = @"Local\RoundCorners.SingleInstance";
+    internal const string RestartArgument = "--restart";
 
     [STAThread]
     private static int Main(string[] args)
@@ -41,14 +42,15 @@ internal static class Program
 
         bool startRequested = command == "--start";
         bool settingsRequested = command == "--settings";
-        if (command.Length != 0 && !startRequested && !settingsRequested)
+        bool restartRequested = command == RestartArgument;
+        if (command.Length != 0 && !startRequested && !settingsRequested && !restartRequested)
         {
             Log.Error($"Unknown command: {command}");
             return 1;
         }
 
         using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool createdNew);
-        if (!createdNew && !ForwardOrAcquire(mutex, startRequested))
+        if (!createdNew && !ForwardOrAcquire(mutex, startRequested, restartRequested))
         {
             return 0;
         }
@@ -66,8 +68,20 @@ internal static class Program
         }
     }
 
-    private static bool ForwardOrAcquire(Mutex mutex, bool enable)
+    private static bool ForwardOrAcquire(Mutex mutex, bool enable, bool restart)
     {
+        if (restart)
+        {
+            try
+            {
+                return mutex.WaitOne(0);
+            }
+            catch (AbandonedMutexException)
+            {
+                return true;
+            }
+        }
+
         var timer = Stopwatch.StartNew();
         while (timer.Elapsed < TimeSpan.FromSeconds(5))
         {
