@@ -8,7 +8,7 @@ on:
       version:
         description: 'Version to build (e.g. 1.2.0). Artifacts only; no GitHub release is created.'
         required: true
-        default: '0.9.1'
+        default: '0.9.2'
 
 permissions:
   contents: write

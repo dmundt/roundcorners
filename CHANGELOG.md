@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-09
+
 ### Changed
 
 - Show "Round Corners" in the tray icon tooltip.
@@ -35,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved settings layout with larger text and controls, clearer spacing, and a more accessible radius label.
 - **Breaking:** Renamed the application from RoundScreen to RoundCorners. Uninstall RoundScreen before installing RoundCorners; settings are not migrated.
 
-[Unreleased]: https://github.com/dmundt/roundcorners/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/dmundt/roundcorners/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/dmundt/roundcorners/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/dmundt/roundcorners/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/dmundt/roundcorners/releases/tag/v0.9.0
