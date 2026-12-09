@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
 ### Added
 
 - Added Windows ARM64 Native AOT builds and matching MSI and portable ZIP packages.
@@ -18,4 +20,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Improved settings layout with larger text and controls, clearer spacing, and a more accessible radius label.
 - **Breaking:** Renamed the application from RoundScreen to RoundCorners. Uninstall RoundScreen before installing RoundCorners; settings are not migrated.
 
-[Unreleased]: https://github.com/dmundt/roundcorners/commits/main
+[Unreleased]: https://github.com/dmundt/roundcorners/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/dmundt/roundcorners/releases/tag/v0.9.0
