@@ -18,6 +18,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\RoundCorners.Core\RoundCorners.Core.csproj" />
+    <!-- Keep the shared core architecture-neutral across sequential publishes. -->
+    <ProjectReference Include="..\RoundCorners.Core\RoundCorners.Core.csproj" GlobalPropertiesToRemove="PlatformTarget" />
   </ItemGroup>
 </Project>
