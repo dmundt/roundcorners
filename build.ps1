@@ -7,7 +7,7 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string] $Version = '0.9.0',
+    [string] $Version = '0.9.1',
 
     [string] $Configuration = 'Release',
 

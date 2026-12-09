@@ -11,7 +11,8 @@ namespace RoundCorners;
 internal static unsafe partial class SettingsWindow
 {
     private const string ClassName = "RoundCorners.Settings";
-    private const string Title = "RoundCorners Settings";
+    private static readonly string Title =
+        $"RoundCorners v{(typeof(SettingsWindow).Assembly.GetName().Version ?? throw new InvalidOperationException("Application version is unavailable.")).ToString(3)}";
 
     private const int EnableId = 100;
     private const int RadiusId = 101;

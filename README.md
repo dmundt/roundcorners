@@ -14,7 +14,7 @@ always on top, click-through, never take focus and never receive keyboard or mou
 - Reacts automatically when monitors are connected, removed or rearranged
 - Settings: enable/disable, corner radius (5–100 px, default 24; presets Small 16, Medium 24, Large 36, OLED 48), corner color, per-monitor selection, Start with Windows
 - Tray icon with **Enable**, **Disable**, **Settings** and **Exit**
-- Built-in native settings window: no extra runtime, opens from the tray or by running `RoundCorners.exe` again
+- Built-in native settings window: no extra runtime, shows the application version, opens from the tray or by running `RoundCorners.exe` again
 - Overlay is a single self-contained executable (~3 MB), no runtime required
 - No redraw loop: corners are redrawn when settings or monitor layout change
 
@@ -27,7 +27,8 @@ Windows 11 or a supported Windows 10 LTSC/Enterprise release (version 2004 or la
 Choose one:
 
 - **MSI** – `RoundCorners-<version>-win-<architecture>.msi` (`x64` or `arm64`). Installs to
-  `C:\Program Files\RoundCorners` and adds a Start menu shortcut.
+  `C:\Program Files\RoundCorners`, adds a Start menu shortcut and starts RoundCorners after a fresh interactive install.
+  Silent installations do not start the app automatically.
 - **Portable** – `RoundCorners-<version>-win-<architecture>.zip` (`x64` or `arm64`). Extract `RoundCorners.exe`
   anywhere and run it.
 
