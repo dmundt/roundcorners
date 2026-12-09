@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Added Windows ARM64 Native AOT builds and matching MSI and portable ZIP packages.
+- Added an MIT license.
+
+### Changed
+
+- Show Windows monitor names alongside display numbers in settings when available.
+- Improved settings layout with larger text and controls, clearer spacing, and a more accessible radius label.
+- **Breaking:** Renamed the application from RoundScreen to RoundCorners. Uninstall RoundScreen before installing RoundCorners; settings are not migrated.
+
+[Unreleased]: https://github.com/dmundt/roundcorners/commits/main
