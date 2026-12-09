@@ -8,4 +8,7 @@
     <SuppressIces>ICE61</SuppressIces>
     <DefineConstants>Version=$(Version);PublishDir=$(RoundCornersPublishDir);IconPath=$(MSBuildThisFileDirectory)..\src\RoundCorners\RoundCorners.ico</DefineConstants>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+  </ItemGroup>
 </Project>

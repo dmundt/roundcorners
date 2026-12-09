@@ -48,10 +48,24 @@
                   Impersonate="yes"
                   Return="ignore" />
 
+    <SetProperty Id="WixUnelevatedShellExecTarget"
+                 Value="[#RoundCornersExe]"
+                 After="InstallFinalize"
+                 Sequence="execute"
+                 Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
+    <CustomAction Id="LaunchRoundCorners"
+                  BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)"
+                  DllEntry="WixUnelevatedShellExec"
+                  Execute="immediate"
+                  Return="check" />
+
     <InstallExecuteSequence>
       <Custom Action="StopAndUnregister"
               Before="RemoveFiles"
               Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="LaunchRoundCorners"
+              After="SetWixUnelevatedShellExecTarget"
+              Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND UILevel &gt;= 3" />
     </InstallExecuteSequence>
   </Package>
 </Wix>
